@@ -23,7 +23,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import __version__, comparison
-from .dataset import Enterprise
+from .dataset import SAMPLE_FORM_VALUES, Enterprise
 from .errors import DteError
 from .excel import (
     load_paper_template,
@@ -93,11 +93,13 @@ def _paper_templates() -> dict[str, list[dict[str, object]]]:
     }
 
 
-def _enterprise_templates() -> dict[str, list[dict[str, object]]]:
-    """企业侧五张表的完整定义。"""
+def _enterprise_templates(
+    values: Sequence[float] | None = None,
+) -> dict[str, list[dict[str, object]]]:
+    """企业侧五张表的完整定义；values 非空时预填「填写值」列。"""
     data = EvaluationData()
     return {
-        SHEET_FORM: form_rows(data.indicators),
+        SHEET_FORM: form_rows(data.indicators, values),
         SHEET_INSTRUCTIONS: instruction_rows(),
         SHEET_REF_DATA: matrix_rows(data.reference),
         SHEET_FORM_THRESHOLDS: threshold_table(data),
@@ -162,9 +164,11 @@ def cmd_template(args: argparse.Namespace) -> int:
         sheets = _paper_templates()
         target = write_workbook(out, sheets)
     else:
-        sheets = _enterprise_templates()
+        sample = SAMPLE_FORM_VALUES if getattr(args, "sample", False) else None
+        sheets = _enterprise_templates(sample)
         target = write_workbook(out, sheets)
-    print(f"已生成模板：{target}（{len(sheets)} 张工作表）")
+    if not getattr(args, "quiet", False):
+        print(f"已生成模板：{target}（{len(sheets)} 张工作表）")
     return 0
 
 
@@ -193,9 +197,10 @@ def cmd_validate(args: argparse.Namespace) -> int:
             )
         findings = check_entries(entries)
 
-    render_findings(findings, sys.stdout)
+    if not getattr(args, "quiet", False):
+        render_findings(findings, sys.stdout)
+        print(f"\n{summarize(findings)}")
     violations = [item for item in findings if item.is_violation]
-    print(f"\n{summarize(findings)}")
     return 1 if violations and args.strict else 0
 
 
@@ -216,19 +221,21 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         ]
     )
 
-    if not args.quiet:
-        render(result, reports, findings, stream=sys.stdout, verbose=not args.quiet)
+    if not getattr(args, "quiet", False):
+        render(result, reports, findings, stream=sys.stdout, verbose=True)
 
     out = Path(args.out or "模型结果.xlsx")
     write_results(out, result, reports, include_sensitivity=not args.no_sensitivity)
-    print(f"\n结果已保存：{out.resolve()}")
+    if not getattr(args, "quiet", False):
+        print(f"\n结果已保存：{out.resolve()}")
 
     if args.json:
         payload = _result_json(result, reports)
         target = Path(args.json)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"结构化结果：{target.resolve()}")
+        if not getattr(args, "quiet", False):
+            print(f"结构化结果：{target.resolve()}")
     return 0
 
 
@@ -261,12 +268,13 @@ def cmd_verify(args: argparse.Namespace) -> int:
     )
     result = evaluate(data)
     reports = analyze_all(result, samples=args.samples, seed=args.seed)
-    if not args.quiet:
+    if not getattr(args, "quiet", False):
         render(result, reports, (), stream=sys.stdout, verbose=False)
 
     out = Path(args.out or "验证结果.xlsx")
     write_results(out, result, reports)
-    print(f"\n验证结果已保存：{out.resolve()}")
+    if not getattr(args, "quiet", False):
+        print(f"\n验证结果已保存：{out.resolve()}")
     return 0
 
 
@@ -308,11 +316,11 @@ def cmd_reproduce(args: argparse.Namespace) -> int:
         _results_markdown(result, reports, findings), encoding="utf-8"
     )
 
-    if not args.quiet:
+    if not getattr(args, "quiet", False):
         render(result, reports, findings, stream=sys.stdout, verbose=False)
-    print("\n已生成：")
-    for path in sorted(outdir.iterdir()):
-        print(f"  · {path.name}")
+        print("\n已生成：")
+        for path in sorted(outdir.iterdir()):
+            print(f"  · {path.name}")
     return 0
 
 
@@ -388,30 +396,43 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="示例：python -m dte evaluate --out 模型结果.xlsx",
     )
     parser.add_argument("--version", action="version", version=f"{PROGRAM} {__version__}")
+    parser.add_argument("-q", "--quiet", action="store_true", default=argparse.SUPPRESS,
+                        help="只输出必要信息")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("-q", "--quiet", action="store_true", default=argparse.SUPPRESS,
+                        help="只输出必要信息")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    template = sub.add_parser("template", help="生成数据模板")
+    template = sub.add_parser("template", help="生成数据模板", parents=[common])
     template.add_argument("--kind", choices=("paper", "enterprise"), default="paper")
+    template.add_argument(
+        "--sample",
+        action="store_true",
+        help="企业侧模板预填一份示例数据（36 项），便于演示与自测",
+    )
     template.add_argument("-o", "--out", default="")
     template.set_defaults(func=cmd_template)
 
-    validate = sub.add_parser("validate", help="校验指标之间的业务约束")
+    validate = sub.add_parser(
+        "validate", help="校验指标之间的业务约束", parents=[common]
+    )
     validate.add_argument("--data", help="论文侧模板路径；省略则用内置数据")
     validate.add_argument("--enterprise", help="企业侧模板路径")
     validate.add_argument("--strict", action="store_true", help="存在违规时返回退出码 1")
     validate.set_defaults(func=cmd_validate)
 
-    evaluate_parser = sub.add_parser("evaluate", help="跑评价并输出结果工作簿")
+    evaluate_parser = sub.add_parser(
+        "evaluate", help="跑评价并输出结果工作簿", parents=[common]
+    )
     evaluate_parser.add_argument("--data", help="论文侧模板路径；省略则用内置数据")
     evaluate_parser.add_argument("-o", "--out", default="模型结果.xlsx")
     evaluate_parser.add_argument("--json", help="额外输出结构化 JSON 的路径")
     evaluate_parser.add_argument("--samples", type=int, default=500, help="蒙特卡洛次数")
     evaluate_parser.add_argument("--seed", type=int, default=42, help="随机种子")
     evaluate_parser.add_argument("--no-sensitivity", action="store_true", help="跳过敏感性分析")
-    evaluate_parser.add_argument("-q", "--quiet", action="store_true", help="只输出结果路径")
     evaluate_parser.set_defaults(func=cmd_evaluate)
 
-    verify = sub.add_parser("verify", help="把企业填报数据注入模型并重跑")
+    verify = sub.add_parser("verify", help="把企业填报数据注入模型并重跑", parents=[common])
     verify.add_argument("--enterprise", required=True, help="企业侧模板路径")
     verify.add_argument("--data", help="论文侧模板路径；省略则用内置数据")
     verify.add_argument("--name", default="外部验证企业")
@@ -419,15 +440,13 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("-o", "--out", default="验证结果.xlsx")
     verify.add_argument("--samples", type=int, default=500)
     verify.add_argument("--seed", type=int, default=42)
-    verify.add_argument("-q", "--quiet", action="store_true")
     verify.set_defaults(func=cmd_verify)
 
-    reproduce = sub.add_parser("reproduce", help="一键复现全部产物")
+    reproduce = sub.add_parser("reproduce", help="一键复现全部产物", parents=[common])
     reproduce.add_argument("--outdir", default="结果")
     reproduce.add_argument("--samples", type=int, default=500)
     reproduce.add_argument("--seed", type=int, default=42)
     reproduce.add_argument("--no-sensitivity", action="store_true", help="跳过敏感性分析")
-    reproduce.add_argument("-q", "--quiet", action="store_true")
     reproduce.set_defaults(func=cmd_reproduce)
     return parser
 

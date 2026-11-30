@@ -1,5 +1,20 @@
 # 更新日志
 
+## 1.0.1 — 2026-11-30
+
+收尾复核时发现的两处对外接口问题，以及一处文档与行为不一致。
+
+### 修复
+
+- `-q/--quiet` 之前只挂在 `evaluate` / `verify` / `reproduce` 上，`template` 与 `validate` 不接受，导致论文附录的薄壳脚本追加 `-q` 时直接报错。现在它是全局参数，写在子命令前后都可以。
+- `--quiet` 时不再打印「已保存」「已生成」等提示，真正静默（之前 `verify` / `reproduce` 仍会输出）。
+
+### 变更
+
+- `dte template --kind enterprise --sample`：用论文里那份示例数据预填「填写值」列，方便演示与自测；不带 `--sample` 时仍是空白表单。
+- `tools/extract_legacy_snapshot.py` 增加示例填报值的抽取，`tools/gen_data_modules.py` 生成 `SAMPLE_FORM_NAME` / `SAMPLE_FORM_VALUES`。
+- 新增 `.gitattributes`：仓库内统一 LF，Office 文件按二进制处理。
+
 ## 1.0.0 — 2026-11-30
 
 从「六个各自独立的脚本」重写为可安装的 `dte` 包，方法与论文完全一致，数值逐格复现。

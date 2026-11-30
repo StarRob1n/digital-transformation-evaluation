@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -130,6 +131,7 @@ DATASET_HEAD = HEADER.format(
 
 
 def gen_dataset(snap: dict[str, Any]) -> str:
+    sample = snap["示例填报"]
     lines = [DATASET_HEAD, "", "@dataclass(frozen=True, slots=True)", "class Enterprise:", '    """一家企业的一行原始数据。"""', ""]
     for field, typ, doc in (
         ("code", "str", "企业编号，如 R1 / A"),
@@ -199,9 +201,31 @@ def gen_dataset(snap: dict[str, Any]) -> str:
         '    """参考企业 + 案例企业，即打分矩阵的行顺序。"""',
         "    return REFERENCE_ENTERPRISES + CASE_ENTERPRISES",
         "",
+        "",
+        "#: 示例填报用的企业名（旧验证模板里那份样例数据的企业）",
+        f'SAMPLE_FORM_NAME = "{sample["名称"]}"',
+        "",
+        "#: 示例填报用的 36 项指标值，供 `dte template --kind enterprise --sample` 预填表单",
+        "SAMPLE_FORM_VALUES: tuple[float, ...] = (",
+        *[
+            "    " + ", ".join(str(v) for v in values) + ","
+            for values in [sample["指标值"][i : i + 6] for i in range(0, len(sample["指标值"]), 6)]
+        ],
+        ")",
+        "",
     ]
     # DIMENSIONS 在函数里用到，保证导入顺序无关
     return "\n".join(lines).replace("    from .indicators import DIMENSIONS, INDICATORS\n\n", "    from .indicators import INDICATORS\n\n")
+
+
+def _tidy(text: str) -> str:
+    """压掉多余空行并保证文件以单个换行结尾，让生成结果一次就符合 ruff。"""
+    text = re.sub(r"\n{3,}", "\n\n\n", text)
+    # 导入块之后：紧跟注释/常量时 ruff 只允许一个空行，紧跟 class/def 时要求两个
+    text = re.sub(
+        r"(from dataclasses import dataclass\n)\n+(?=#)", r"\1\n", text, count=1
+    )
+    return text.rstrip("\n") + "\n"
 
 
 def main() -> None:
@@ -209,8 +233,8 @@ def main() -> None:
     SRC.mkdir(parents=True, exist_ok=True)
     ind_path = SRC / "indicators.py"
     data_path = SRC / "dataset.py"
-    ind_path.write_text(gen_indicators(snap), encoding="utf-8")
-    data_path.write_text(gen_dataset(snap), encoding="utf-8")
+    ind_path.write_text(_tidy(gen_indicators(snap)), encoding="utf-8", newline="\n")
+    data_path.write_text(_tidy(gen_dataset(snap)), encoding="utf-8", newline="\n")
     print(f"已写出 {ind_path.relative_to(REPO)}（{len(ind_path.read_text(encoding='utf-8'))} 字符）")
     print(f"已写出 {data_path.relative_to(REPO)}（{len(data_path.read_text(encoding='utf-8'))} 字符）")
 

@@ -51,7 +51,7 @@ results.md             可直接贴进 README 或 Pages 的结果页
 ## 命令行
 
 ```
-dte template  --kind paper|enterprise  [-o 文件]     生成数据模板
+dte template  --kind paper|enterprise [--sample] [-o 文件]   生成数据模板
 dte validate  [--data 模板] [--enterprise 表单] [--strict]
 dte evaluate  [--data 模板] [-o 文件] [--json 文件] [--samples 500] [--seed 42] [--no-sensitivity]
 dte verify    --enterprise 表单 [--name 名称] [--industry 行业] [-o 文件]
@@ -59,6 +59,7 @@ dte reproduce [--outdir 目录] [--samples 500] [--seed 42] [--no-sensitivity]
 ```
 
 - `validate` 检查 C1–C9 九条业务约束（例如“没有设备联网就谈不上自动采集”“MES 不会比 ERP 铺得更开”），`--strict` 时存在违规返回退出码 1，可直接用在 CI 里。
+- `template --kind enterprise` 生成的是**空白**填报表单；加 `--sample` 会用论文里那份示例数据预填「填写值」，方便演示与自测。
 - `verify` 把企业填报的 36 项指标注入模型，与参考企业一起重新跑一遍全流程，输出含新企业的四张表。
 - 所有命令默认 UTF-8 输出，不再依赖 Windows 控制台代码页。
 
@@ -92,7 +93,7 @@ src/dte/
   cli.py          argparse 子命令
 scripts/          论文附录脚本的同名入口
 tools/            一次性工具：抽取旧数据、golden 对拍、生成静态页
-tests/            80 项测试：算法、数据契约、读写、CLI、校验、golden
+tests/            83 项测试：算法、数据契约、读写、CLI、校验、golden
 ```
 
 分层原则：**模型层不打印、不读写文件**；表格层只管「行」，Excel 层只管「单元格」；因此模型可以在测试里直接调用，也可以被网页脚本复用。
@@ -118,9 +119,12 @@ tests/            80 项测试：算法、数据契约、读写、CLI、校验�
 ## 复现与验证
 
 ```bash
-pytest                                  # 80 项测试，含 golden 数值
+pytest                                  # 83 项测试，含 golden 数值
 dte evaluate -o /tmp/模型结果.xlsx       # 与论文交付的 模型结果.xlsx 逐格一致
-dte verify --enterprise 企业验证数据模板.xlsx -o /tmp/验证结果.xlsx
+
+# 企业侧：先生成带示例数据的表单，再把它当成企业填报结果跑一遍
+dte template --kind enterprise --sample -o /tmp/示例填报.xlsx
+dte verify --enterprise /tmp/示例填报.xlsx -o /tmp/验证结果.xlsx
 ```
 
 `tools/compare_golden.py` 可以把任意两份结果工作簿按数值容差 1e-6 逐格比对，用于换环境后的回归。
@@ -133,6 +137,7 @@ dte verify --enterprise 企业验证数据模板.xlsx -o /tmp/验证结果.xlsx
 4. **算法只留一份**：旧版在「评价模型」和「企业验证」里各复制了一套算法，改一处漏一处；现在共用 `dte.model`。
 5. **补齐校验**：裸 `assert` 换成带信息的 `DataError`/`TemplateError`，入口捕获后返回退出码 2，并校验维度、长度、NaN 与调节系数之和。
 6. **修两处文档笔误**：填写说明第 5 条「见 F/G 列」改为「见 G/H 列」（下界在 G、上界在 H），第 8 条的脚本名改成了真实存在的命令。
+7. **企业侧模板改为空白表单**：旧交付文件里带了一家示例企业填好的 36 个值，容易被当成必填内容；现在默认空白，示例数据用 `--sample` 显式生成。
 
 ## 开发
 

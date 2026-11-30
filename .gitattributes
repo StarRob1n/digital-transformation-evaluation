@@ -1,3 +1,6 @@
+# 仓库内统一用 LF，避免 Windows 上提交时反复改写换行
 * text=auto eol=lf
 *.xlsx binary
 *.pdf binary
+*.png binary
+*.jpg binary

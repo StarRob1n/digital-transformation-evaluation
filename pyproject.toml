@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dte-model"
-version = "1.0.0"
+version = "1.0.1"
 description = "制造业企业数字化转型动态评价模型（改进熵权—TOPSIS）"
 readme = "README.md"
 requires-python = ">=3.10"

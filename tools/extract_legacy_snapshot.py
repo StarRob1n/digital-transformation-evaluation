@@ -29,6 +29,7 @@ ROOT = REPO.parent
 PAPER_GEN = ROOT / "支撑材料/代码/01_论文模型代码/01_生成评价数据模板.py"
 ENT_GEN = ROOT / "支撑材料/代码/02_企业自行验证/01_生成空白填报表单.py"
 ENT_XLSX = ROOT / "项目成果/企业验证数据模板.xlsx"
+ENT_FILLED = ROOT / "支撑材料/代码/02_企业自行验证/企业验证数据模板.xlsx"
 OUT = REPO / "tools/legacy_snapshot.json"
 
 
@@ -117,6 +118,12 @@ def main() -> None:
 
     instructions = pd.read_excel(ENT_XLSX, sheet_name="填写说明").values.tolist()
 
+    # 旧的企业验证模板出厂即带一家示例企业填好的 36 项数值，抽出来作为 --sample 的数据源
+    filled = pd.read_excel(ENT_FILLED, sheet_name="指标填写表")
+    sample_values = [int(v) for v in filled["填写值"].tolist()]
+    if len(sample_values) != len(indicators):
+        raise SystemExit(f"示例填报值个数不对：{len(sample_values)}")
+
     snapshot = {
         "说明": "由旧论文脚本一次性抽取，仅作数据来源留档；运行时不再依赖本文件。",
         "维度": list(dict.fromkeys(company_dims)),
@@ -131,9 +138,12 @@ def main() -> None:
             cid: tpl["data"] for cid, tpl in paper.TRACKING_TEMPLATES.items()
         },
         "填写说明": instructions,
+        "示例填报": {"名称": "外部验证企业", "指标值": sample_values},
     }
 
-    OUT.write_text(json.dumps(snapshot, ensure_ascii=False, indent=1), encoding="utf-8")
+    OUT.write_text(
+        json.dumps(snapshot, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n"
+    )
 
     n_pairs = sum(len(v["默认"]) for v in snapshot["追踪溯源"].values())
     n_over = sum(len(v["例外"]) for v in snapshot["追踪溯源"].values())
@@ -142,6 +152,7 @@ def main() -> None:
     print(f"  参考企业 {len(snapshot['参考企业'])}，案例企业 {len(snapshot['案例企业'])}")
     print(f"  溯源：默认维度条目 {n_pairs}，指标级例外 {n_over}")
     print(f"  填写说明 {len(instructions)} 条")
+    print(f"  示例填报 {len(sample_values)} 项（来自旧企业验证模板）")
 
 
 if __name__ == "__main__":

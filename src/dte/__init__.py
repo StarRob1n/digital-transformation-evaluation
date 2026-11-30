@@ -32,6 +32,8 @@ from .dataset import (
     PROVENANCE,
     PROVENANCE_OVERRIDES,
     REFERENCE_ENTERPRISES,
+    SAMPLE_FORM_NAME,
+    SAMPLE_FORM_VALUES,
     Enterprise,
     all_enterprises,
     provenance_of,
@@ -91,7 +93,7 @@ from .validation import (
     summarize,
 )
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 __all__ = [
     "CASE_ENTERPRISES",
@@ -108,6 +110,8 @@ __all__ = [
     "PROVENANCE",
     "PROVENANCE_OVERRIDES",
     "REFERENCE_ENTERPRISES",
+    "SAMPLE_FORM_NAME",
+    "SAMPLE_FORM_VALUES",
     "STAGE_NAMES",
     "STAGE_THRESHOLDS",
     "THRESHOLD_INDICATORS",

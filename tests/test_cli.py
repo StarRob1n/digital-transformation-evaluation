@@ -133,3 +133,39 @@ def test_unknown_command_exits_2():
     with pytest.raises(SystemExit) as excinfo:
         main(["nope"])
     assert excinfo.value.code == 2
+
+
+def test_quiet_flag_accepts_before_and_after_subcommand(tmp_path: Path, capsys):
+    """-q 是全局参数：写在子命令前后都应生效，薄壳脚本透传时不能报错。"""
+    first = tmp_path / "t1.xlsx"
+    assert main(["-q", "template", "-o", str(first)]) == 0
+    assert capsys.readouterr().out == ""
+    assert first.exists()
+
+    second = tmp_path / "t2.xlsx"
+    assert main(["template", "-q", "-o", str(second)]) == 0
+    assert capsys.readouterr().out == ""
+    assert second.exists()
+
+    assert main(["-q", "validate"]) == 0
+    assert capsys.readouterr().out == ""
+
+    enterprise = tmp_path / "企业验证数据模板.xlsx"
+    assert main(["template", "--kind", "enterprise", "-q", "-o", str(enterprise)]) == 0
+    assert capsys.readouterr().out == ""
+    result = tmp_path / "验证结果.xlsx"
+    assert main(["verify", "-q", "--enterprise", str(enterprise), "-o", str(result)]) != 0
+
+
+def test_template_sample_flag_is_runnable_end_to_end(tmp_path: Path):
+    """README 里的示例要能照抄就跑：生成带示例数据的表单，再直接验证。"""
+    form = tmp_path / "示例填报.xlsx"
+    assert main(["template", "--kind", "enterprise", "--sample", "-q", "-o", str(form)]) == 0
+    filled = pd.read_excel(form, sheet_name="指标填写表")["填写值"]
+    assert filled.notna().all()
+
+    out = tmp_path / "验证结果.xlsx"
+    assert main(["verify", "-q", "--enterprise", str(form), "-o", str(out)]) == 0
+    frame = pd.read_excel(out, sheet_name="评价结果汇总")
+    assert len(frame) == 4
+    assert frame["企业"].str.endswith("外部验证企业").sum() == 1

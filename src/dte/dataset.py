@@ -207,3 +207,17 @@ def provenance_of(code: str, index: int) -> tuple[str, str]:
 def all_enterprises() -> tuple[Enterprise, ...]:
     """参考企业 + 案例企业，即打分矩阵的行顺序。"""
     return REFERENCE_ENTERPRISES + CASE_ENTERPRISES
+
+
+#: 示例填报用的企业名（旧验证模板里那份样例数据的企业）
+SAMPLE_FORM_NAME = "外部验证企业"
+
+#: 示例填报用的 36 项指标值，供 `dte template --kind enterprise --sample` 预填表单
+SAMPLE_FORM_VALUES: tuple[float, ...] = (
+    48, 45, 60, 52, 30, 42,
+    38, 38, 3, 50, 38, 28,
+    35, 55, 40, 45, 22, 28,
+    6, 42, 3, 3, 3, 68,
+    3, 3, 50, 11, 9, 84,
+    7, 6, 8, 7, 5, 10,
+)

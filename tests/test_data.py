@@ -11,6 +11,8 @@ from dte import (
     PROVENANCE,
     PROVENANCE_OVERRIDES,
     REFERENCE_ENTERPRISES,
+    SAMPLE_FORM_NAME,
+    SAMPLE_FORM_VALUES,
     all_enterprises,
     provenance_of,
 )
@@ -161,3 +163,11 @@ def test_instruction_rows_fix_two_known_typos():
     assert "见F/G列" not in text
     assert "--enterprise 企业验证数据模板.xlsx" in text
     assert "模拟验证.py" not in text
+
+
+def test_sample_form_values_cover_all_indicators():
+    """--sample 用的示例填报值必须覆盖全部指标，且落在各自的上下界内。"""
+    assert SAMPLE_FORM_NAME
+    assert len(SAMPLE_FORM_VALUES) == len(INDICATORS)
+    for item, value in zip(INDICATORS, SAMPLE_FORM_VALUES):
+        assert item.lower <= value <= item.upper, item.name
