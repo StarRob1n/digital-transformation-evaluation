@@ -1,0 +1,26 @@
+# 构建与运行产物
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# 生成出来的数据与结果（CI 会重新生成，不入库）
+/评价数据模板.xlsx
+/企业验证数据模板.xlsx
+/模型结果.xlsx
+/验证结果.xlsx
+/结果/
+/_site/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+.DS_Store
