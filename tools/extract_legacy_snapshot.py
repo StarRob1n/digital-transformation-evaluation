@@ -1,19 +1,24 @@
 """把旧论文脚本里的数据一次性抽成 JSON 快照（作为新仓库的数据来源与审计凭据）。
 
-用法（在毕业论文根目录执行）：
-    python 代码仓库/tools/extract_legacy_snapshot.py
+用法（在仓库根目录执行）：
+    python tools/extract_legacy_snapshot.py
+
+默认从同一工作区的 02_代码/论文原版/ 读取旧脚本（论文附录里的脚本副本），
+可用环境变量 DTE_LEGACY_ROOT 指向别的目录。
 
 输入：
-    支撑材料/代码/01_论文模型代码/01_生成评价数据模板.py
-    支撑材料/代码/02_企业自行验证/01_生成空白填报表单.py
-    项目成果/企业验证数据模板.xlsx            （取"填写说明"正文）
+    论文原版/01_论文模型代码/01_生成评价数据模板.py
+    论文原版/02_企业自行验证/01_生成空白填报表单.py
+    论文原版/02_企业自行验证/企业验证数据模板.xlsx       （示例填报值）
+    论文原版/02_企业自行验证/01_生成空白填报表单.py       （"填写说明"正文）
 输出：
-    代码仓库/tools/legacy_snapshot.json
+    tools/legacy_snapshot.json
 """
 from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -26,10 +31,11 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 REPO = Path(__file__).resolve().parents[1]
 ROOT = REPO.parent
-PAPER_GEN = ROOT / "支撑材料/代码/01_论文模型代码/01_生成评价数据模板.py"
-ENT_GEN = ROOT / "支撑材料/代码/02_企业自行验证/01_生成空白填报表单.py"
-ENT_XLSX = ROOT / "项目成果/企业验证数据模板.xlsx"
-ENT_FILLED = ROOT / "支撑材料/代码/02_企业自行验证/企业验证数据模板.xlsx"
+LEGACY = Path(os.environ.get("DTE_LEGACY_ROOT") or REPO.parent / "论文原版")
+PAPER_GEN = LEGACY / "01_论文模型代码/01_生成评价数据模板.py"
+ENT_GEN = LEGACY / "02_企业自行验证/01_生成空白填报表单.py"
+ENT_XLSX = LEGACY / "02_企业自行验证/企业验证数据模板.xlsx"
+ENT_FILLED = ENT_XLSX
 OUT = REPO / "tools/legacy_snapshot.json"
 
 
@@ -147,7 +153,7 @@ def main() -> None:
 
     n_pairs = sum(len(v["默认"]) for v in snapshot["追踪溯源"].values())
     n_over = sum(len(v["例外"]) for v in snapshot["追踪溯源"].values())
-    print(f"已写出 {OUT.relative_to(ROOT)}")
+    print(f"已写出 {OUT.relative_to(REPO)}")
     print(f"  指标 {len(indicators)} 项，维度 {snapshot['维度']}")
     print(f"  参考企业 {len(snapshot['参考企业'])}，案例企业 {len(snapshot['案例企业'])}")
     print(f"  溯源：默认维度条目 {n_pairs}，指标级例外 {n_over}")

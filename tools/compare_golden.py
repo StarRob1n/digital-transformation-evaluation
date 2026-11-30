@@ -8,12 +8,13 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 import pandas as pd
 
-LEGACY = Path("../支撑材料/代码/01_论文模型代码/模型结果.xlsx")
+LEGACY = Path(os.environ.get("DTE_LEGACY_RESULT") or Path(__file__).resolve().parents[1] / "../论文原版/01_论文模型代码/模型结果.xlsx")
 NEW = Path("结果/模型结果.xlsx")
 
 
