@@ -2,12 +2,22 @@
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-80%20passed-brightgreen)](tests)
+[![Tests](https://img.shields.io/badge/tests-83%20passed-brightgreen)](tests)
 
 本科毕业论文《制造业企业数字化转型评价方法研究——基于改进熵权—TOPSIS 的动态评价模型》的配套代码。
 论文正文不动，这里只把模型、数据和实验流程重写成可安装、可测试、可复现的 Python 包。
 
 核心方法：**熵权法定权 → 五级门槛定阶段 → 阶段调节系数动态改权 → TOPSIS 打分 → 三方案对比与扰动敏感性分析**。
+
+## 第一次看到这个仓库
+
+这是「一篇本科毕业论文 + 一套可运行代码」的组合包。三种人各取所需：
+
+- **只想看结论**：直接打开在线结果页 <https://starrob1n.github.io/digital-transformation-evaluation/>。9 家企业（6 家参考 + 3 家案例）的阶段、百分制得分、四维拆解、三方案对比、扰动分析都在里面，不用装任何东西。
+- **想算自己所在的企业**：填 `企业验证数据模板.xlsx` 里「指标填写表」的 K 列（36 项指标，每项都有上下界与数据来源建议），然后 `dte verify --enterprise 你的表.xlsx`，输出这家企业的阶段、得分与维度短板。不填表想先看效果，用 `--sample` 生成一份示例数据。
+- **想读方法或改算法**：`docs/算法说明.md` 讲每一步公式与实现取舍；`src/dte/model.py` 是纯 numpy、无 IO 的核心；`tests/test_golden.py` 锁着论文里的三组分数，改了算法如果数字动了，测试会立刻失败。
+
+环境要求：Python 3.10+；依赖只有 numpy / pandas / openpyxl（`pip install -e .` 会自动装）；不需要 GUI、数据库或联网跑模型。
 
 ## 结果一览
 
@@ -37,6 +47,15 @@ dte reproduce --outdir 结果  # 一键生成模板、结果工作簿、JSON 与
 装包需要构建后端（setuptools），Python 3.12+ 的精简环境可能没有，pip 会自动从网络取；
 不想联网或不想装包时，直接 `PYTHONPATH=src python -m dte reproduce --outdir 结果` 也能跑，
 `scripts/` 下的脚本本来就把 `src` 加进了 `sys.path`。
+
+第一次装不上或跑不动，先看这四条：
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `pip install -e .` 卡在构建 / 说没有 setuptools | 精简环境缺构建后端，pip 要去网上取 | 不想装包就 `PYTHONPATH=src python -m dte ...`，功能一样 |
+| 控制台中文乱码或 `UnicodeEncodeError` | 旧版脚本按 GBK 打印 | 新版本已默认 UTF-8；老终端可先 `chcp 65001` |
+| `verify` 报「还有 N 项指标没填」 | 空白表单 36 项必须填满 | 补齐，或先 `dte template --kind enterprise --sample` 看示例 |
+| 自己的数字和论文对不上 | 改过数据或算法 | `python -m pytest tests/test_golden.py -q`，它会指出偏离了论文哪一项 |
 
 `结果/` 目录里会出现：
 
